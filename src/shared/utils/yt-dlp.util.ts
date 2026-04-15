@@ -49,7 +49,7 @@ async function download(url: string, outputDir: string, format: VideoFormat = 'v
             '--print',
             'after_move:filepath',
             '--impersonate',
-            'Chrome-136',
+            'Chrome',
         ];
 
         // Opciones específicas para audio
@@ -111,7 +111,7 @@ async function info(url: string): Promise<VideoInfo[]> {
             '--skip-download',
             '--no-playlist-reverse',
             '--impersonate',
-            'Chrome-136',
+            'Chrome',
         ];
 
         command.push(url);

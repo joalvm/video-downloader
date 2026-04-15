@@ -1,7 +1,18 @@
 FROM node:22-alpine
 
-# Instala dependencias necesarias para la app (sin nginx)
-RUN apk add --no-cache yt-dlp ffmpeg jq make g++
+# Instalamos dependencias de sistema y python
+RUN apk add --no-cache \
+    ffmpeg \
+    jq \
+    python3 \
+    py3-pip \
+    && python3 -m venv /opt/venv
+
+# Usamos el entorno virtual para instalar yt-dlp y el soporte de impersonate
+RUN /opt/venv/bin/pip install --no-cache-dir yt-dlp[curl-cffi]
+
+# Añadimos el venv al PATH para usar yt-dlp directamente
+ENV PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
 
