@@ -3,8 +3,8 @@ import VideoFormat from '../types/video-format.type';
 
 const formats: Record<VideoFormat, string> = {
     video: 'bestvideo/best',
-    audio: 'bestaudio/best[ext=m4a]',
-    video_audio: 'bestvideo*+bestaudio/best[ext=m4a]',
+    audio: 'bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio/best',
+    video_audio: 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/bestvideo+bestaudio/best',
 };
 
 /**
