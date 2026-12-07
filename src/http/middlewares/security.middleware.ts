@@ -1,73 +1,61 @@
-import { randomBytes } from 'crypto';
+import { randomBytes } from 'node:crypto';
 import { ServerResponse } from 'node:http';
 
 import helmet from 'helmet';
 import cors from 'cors';
-import { rateLimit } from 'express-rate-limit';
-import { Express, Response, NextFunction, Request } from 'express';
+import { Express, Response, NextFunction } from 'express';
 
 /**
  * Middleware de seguridad para la aplicación.
  *
  * @description
- * Este middleware configura varias medidas de seguridad para la aplicación:
- * 1. Genera un nonce aleatorio para cada respuesta y lo almacena en `res.locals.nonce`.
- * 2. Configura políticas de seguridad de contenido (CSP) usando Helmet, permitiendo solo fuentes específicas para scripts, estilos, imágenes y fuentes.
- * 3. Habilita CORS para permitir solicitudes desde cualquier origen con métodos específicos.
- * 4. Limita la cantidad de peticiones a 100 por minuto para prevenir abusos.
+ * 1. Genera un nonce aleatorio por respuesta y lo guarda en `res.locals.nonce`.
+ * 2. Configura la política de seguridad de contenido (CSP) con Helmet.
+ * 3. Habilita CORS solo para los orígenes definidos en CORS_ORIGIN (por defecto, solo mismo origen).
+ *
+ * El rate limiting se aplica por ruta en `routes/api.route.ts`.
  */
 function securityMiddleware(app: Express): void {
+    const nonce = (_: unknown, res: ServerResponse) => `'nonce-${(res as Response).locals.nonce}'`;
+
     app.use((_, res: Response, next: NextFunction) => {
         res.locals.nonce = randomBytes(16).toString('base64');
 
         next();
-    })
-        .use(
-            helmet({
-                contentSecurityPolicy: {
-                    directives: {
-                        defaultSrc: ["'self'"],
-                        connectSrc: ["'self'", 'https://unpkg.com'],
-                        scriptSrc: [
-                            "'self'",
-                            (_, res: ServerResponse) => `'nonce-${(res as Response).locals.nonce}'`,
-                            'https://cdn.tailwindcss.com',
-                            'https://unpkg.com/lucide@latest',
-                        ],
-                        scriptSrcElem: [
-                            "'self'",
-                            (_, res: ServerResponse) => `'nonce-${(res as Response).locals.nonce}'`,
-                            'https://cdn.tailwindcss.com',
-                            'https://unpkg.com/lucide@latest',
-                        ],
-                        styleSrc: [
-                            "'self'",
-                            "'unsafe-inline'", // Necesario para Tailwind
-                            'https://cdn.tailwindcss.com',
-                        ],
-                        imgSrc: ["'self'", 'data:', 'https://unpkg.com/lucide@latest'],
-                        fontSrc: ["'self'", 'data:'],
-                        objectSrc: ["'none'"],
-                        upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
-                    },
+    });
+
+    app.use(
+        helmet({
+            contentSecurityPolicy: {
+                directives: {
+                    defaultSrc: ["'self'"],
+                    connectSrc: ["'self'", 'https://unpkg.com'],
+                    scriptSrc: ["'self'", nonce, 'https://cdn.tailwindcss.com', 'https://unpkg.com/lucide@latest'],
+                    scriptSrcElem: ["'self'", nonce, 'https://cdn.tailwindcss.com', 'https://unpkg.com/lucide@latest'],
+                    styleSrc: [
+                        "'self'",
+                        "'unsafe-inline'", // Necesario para Tailwind (Play CDN)
+                        'https://cdn.tailwindcss.com',
+                    ],
+                    imgSrc: ["'self'", 'data:', 'blob:'],
+                    fontSrc: ["'self'", 'data:'],
+                    objectSrc: ["'none'"],
+                    // Only enable when the app is served over HTTPS, otherwise the browser
+                    // upgrades every asset request to https:// and the page breaks.
+                    upgradeInsecureRequests: process.env.CSP_UPGRADE_INSECURE_REQUESTS === 'true' ? [] : null,
                 },
-            }),
-        )
-        .use(
-            cors({
-                origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : ['*'],
-                methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-                credentials: true,
-            }),
-        )
-        .use(
-            rateLimit({
-                windowMs: 1 * 60 * 1000,
-                max: 100,
-                validate: { trustProxy: true },
-                keyGenerator: (req: Request): string => req.ip || '',
-            }),
-        );
+            },
+            // HSTS only makes sense behind HTTPS.
+            strictTransportSecurity: process.env.CSP_UPGRADE_INSECURE_REQUESTS === 'true',
+        }),
+    );
+
+    app.use(
+        cors({
+            origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()) : false,
+            methods: ['GET', 'POST', 'OPTIONS'],
+        }),
+    );
 }
 
 export default securityMiddleware;

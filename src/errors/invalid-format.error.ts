@@ -1,8 +1,8 @@
 import httpError from 'http-errors';
 
-class InvalidFormatError extends httpError.NotAcceptable {
+class InvalidFormatError extends httpError.BadRequest {
     constructor() {
-        super('Invalid format requested');
+        super('Formato de descarga no válido.');
 
         this.name = 'InvalidFormatError';
     }

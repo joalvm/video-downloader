@@ -1,39 +1,81 @@
 <!DOCTYPE html>
-<html lang="es" class="h-full">
+<html lang="es" class="min-h-full">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#dbeafe">
     <title>Video Downloader</title>
     <script nonce="<%= nonce %>" type="text/javascript" charset="utf-8" src="https://cdn.tailwindcss.com"></script>
 </head>
 
-<body class="h-full flex items-center justify-center bg-gradient-to-tr from-blue-100 to-white">
-    <div id="notification-bar" class="fixed top-0 left-0 w-full z-50"></div>
-    <div class="w-full max-w-2xl mx-auto p-6">
-        <div class="relative">
-            <input type="search" id="urlInput" autofocus placeholder="Pega la URL del video aquí"
-                class="w-full px-4 py-3 pr-[84px] rounded-lg shadow-md border-gray-300 focus:border-blue-600 focus:outline-2 focus:outline-offset-[-1px] focus:outline-solid focus:outline-blue-600">
-            <div class="absolute right-2 top-1/2 transform -translate-y-1/2 flex">
-                <button type="button" id="pasteBtn" title="Pegar"
-                    class="p-2 text-gray-500 hover:text-gray-700 transition-colors duration-200">
-                    <i data-lucide="clipboard" class="h-5 w-5"></i>
+<body class="min-h-full bg-gradient-to-tr from-blue-100 to-white text-gray-800 antialiased">
+    <div id="notification-bar" class="fixed top-0 left-0 w-full z-[60]" aria-live="polite"></div>
+
+    <button type="button" id="historyToggle" aria-controls="historyPanel" aria-expanded="false" title="Historial" aria-label="Abrir historial"
+        class="fixed top-3 right-3 z-20 inline-flex items-center justify-center h-10 w-10 rounded-xl bg-white/90 shadow-md border border-gray-200 text-gray-700 hover:bg-white transition-colors">
+        <i data-lucide="history" class="h-4 w-4" aria-hidden="true"></i>
+        <span id="historyBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-5 px-1 rounded-full bg-blue-600 text-white text-[10px] leading-5 text-center"></span>
+    </button>
+
+    <main class="w-full max-w-2xl mx-auto px-4 pt-20 pb-16 sm:pt-24">
+        <header class="mb-6 text-center">
+            <h1 class="text-2xl font-bold text-gray-900">Video Downloader</h1>
+            <p class="mt-1 text-sm text-gray-600">Pega el link de un video (Instagram, TikTok, X, Facebook, YouTube...)</p>
+        </header>
+
+        <form id="searchForm" class="relative" novalidate>
+            <label for="urlInput" class="sr-only">URL del video</label>
+            <input type="url" id="urlInput" name="url" autofocus autocomplete="off" inputmode="url"
+                placeholder="https://..."
+                class="w-full h-14 pl-4 pr-28 rounded-xl shadow-md border border-gray-200 bg-white text-base focus:border-blue-600 focus:outline-2 focus:outline-offset-[-1px] focus:outline-blue-600">
+            <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex">
+                <button type="button" id="pasteBtn" aria-label="Pegar del portapapeles" title="Pegar"
+                    class="inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors">
+                    <i data-lucide="clipboard" class="h-4 w-4" aria-hidden="true"></i>
                 </button>
-                <button type="button" id="searchBtn" title="Buscar"
-                    class="p-2 text-blue-500 hover:text-blue-700 transition-colors duration-200">
-                    <i data-lucide="search" class="h-5 w-5"></i>
+                <button type="submit" id="searchBtn" aria-label="Buscar video" title="Buscar"
+                    class="inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition-colors disabled:opacity-50">
+                    <i data-lucide="search" class="h-4 w-4" aria-hidden="true"></i>
                 </button>
             </div>
+        </form>
+
+        <section id="results" class="mt-6 space-y-4" aria-live="polite"></section>
+    </main>
+
+    <!-- Historial: panel lateral -->
+    <div id="historyBackdrop" class="fixed inset-0 z-30 bg-black/30 opacity-0 pointer-events-none transition-opacity duration-200 motion-reduce:transition-none"></div>
+
+    <aside id="historyPanel" role="dialog" aria-modal="true" aria-labelledby="historyTitle" inert
+        class="fixed inset-y-0 right-0 z-40 w-full sm:w-[440px] flex flex-col bg-white shadow-2xl translate-x-full transition-transform duration-200 ease-out motion-reduce:transition-none">
+        <div class="flex items-start justify-between gap-2 px-4 pt-4 pb-3 border-b border-gray-100">
+            <div>
+                <h2 id="historyTitle" class="text-lg font-semibold text-gray-900">
+                    Historial <span id="historyCount" class="text-sm font-normal text-gray-500"></span>
+                </h2>
+                <p class="text-xs text-gray-500">Se guarda 30 días desde el último uso</p>
+            </div>
+            <button type="button" id="historyClose" aria-label="Cerrar historial"
+                class="-mr-1 inline-flex items-center justify-center h-8 w-8 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors">
+                <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
+            </button>
         </div>
-        <div id="videoInfo" class="mt-8"></div>
-    </div>
+        <div class="flex-1 overflow-y-auto overscroll-contain px-4">
+            <div id="history" class="divide-y divide-gray-100"></div>
+            <p id="historyEmpty" class="hidden py-8 text-center text-sm text-gray-500">
+                Aún no hay videos. Lo que busques y descargues aparecerá aquí.
+            </p>
+        </div>
+    </aside>
 
     <script nonce="<%= nonce %>" src="https://unpkg.com/lucide@latest" crossorigin></script>
     <script nonce="<%= nonce %>" type="text/javascript" charset="utf-8">
         lucide.createIcons();
     </script>
-    <script nonce="<%= nonce %>" type="text/javascript" charset="utf-8" src="static/js/notification.js"></script>
-    <script nonce="<%= nonce %>" type="text/javascript" charset="utf-8" src="static/js/index.js"></script>
+    <script nonce="<%= nonce %>" type="text/javascript" charset="utf-8" src="static/js/notification.js?v=<%= assetVersion %>"></script>
+    <script nonce="<%= nonce %>" type="text/javascript" charset="utf-8" src="static/js/library-cache.js?v=<%= assetVersion %>"></script>
+    <script nonce="<%= nonce %>" type="text/javascript" charset="utf-8" src="static/js/index.js?v=<%= assetVersion %>"></script>
 </body>
 
 </html>

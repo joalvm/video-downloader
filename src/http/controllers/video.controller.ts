@@ -1,58 +1,24 @@
-import { basename, join } from 'node:path';
-import { tmpdir } from 'node:os';
-
 import { Request, Response } from 'express';
 
 import InvalidOrMissingUrlError from '@/errors/invalid-or-missing-url.error';
-import VideoFormat from '@/shared/types/video-format.type';
-import videoDownload from '@/shared/utils/video-download.util';
-import videoInfo from '@/shared/utils/video-info.util';
-import InvalidFormatError from '@/errors/invalid-format.error';
+import { lookup } from '@/library/library.service';
+import validateUrl from '@/shared/utils/validate-url.util';
 
-export type InfoRequest = Request<null, null, null, { url: string }>;
-
-export type DownloadRequest = Request<null, null, { url: string; format?: VideoFormat }>;
+export type InfoRequest = Request<Record<string, string>, unknown, unknown, { url?: unknown }>;
 
 class VideoController {
     /**
-     * Handler to get video info from a provided URL.
+     * Video info for a URL. Already searched URLs are answered from the library
+     * without running yt-dlp again.
      */
     async info(req: InfoRequest, res: Response) {
         const { url } = req.query;
 
-        if (!url) {
+        if (!validateUrl(url)) {
             throw new InvalidOrMissingUrlError();
         }
 
-        res.json(await videoInfo(url));
-    }
-
-    /**
-     * Handler to download a video from a provided URL and format.
-     */
-    async download(req: DownloadRequest, res: Response) {
-        const { url } = req.body;
-        let { format } = req.body;
-
-        if (!url) {
-            throw new InvalidOrMissingUrlError();
-        }
-
-        if (!format) {
-            format = 'video_audio';
-        }
-
-        if (!['video', 'audio', 'video_audio'].includes(format)) {
-            throw new InvalidFormatError();
-        }
-
-        const filepath = await videoDownload(url, join(tmpdir(), 'downloads'), format);
-
-        res.download(filepath, basename(filepath), (err: Error | null) => {
-            if (err) {
-                console.error('Error sending file:', err);
-            }
-        });
+        res.json(await lookup(url.trim()));
     }
 }
 

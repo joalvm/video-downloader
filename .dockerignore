@@ -2,7 +2,15 @@ node_modules
 npm-debug.log
 .git
 .gitignore
-.env.local
-.env.*.local
+.env
+.env.*
+!.env.example
 build
 dist
+logs
+*.md
+.vscode
+.idea
+compose*.yml
+storage
+docs

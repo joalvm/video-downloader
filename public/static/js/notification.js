@@ -1,203 +1,138 @@
+/* global lucide */
+
+/**
+ * Queue of notifications shown one at a time at the top of the page.
+ *
+ * Messages are always inserted with textContent (never innerHTML), so server or user
+ * provided text cannot inject HTML.
+ */
 class Notify {
-    constructor() {
-        /**
-         * @type {HTMLElement}
-         * @public
-         */
-        this.bar = document.getElementById('notification-bar');
+    static TYPES = {
+        success: { bg: 'bg-green-600', icon: 'CircleCheck', role: 'status' },
+        error: { bg: 'bg-red-600', icon: 'CircleX', role: 'alert' },
+        warning: { bg: 'bg-yellow-600', icon: 'CircleAlert', role: 'status' },
+        info: { bg: 'bg-blue-600', icon: 'Info', role: 'status' },
+    };
 
-        /**
-         * @type {{element: HTMLElement, duration: number}[]}
-         * @private
-         */
+    static ANIMATION_MS = 300;
+
+    constructor(bar) {
+        /** @type {HTMLElement} */
+        this.bar = bar;
+        /** @type {{ element: HTMLElement, duration: number }[]} */
         this.queue = [];
-
-        /**
-         * @type {boolean}
-         */
-        this.isShowing = false;
+        /** @type {HTMLElement|null} */
+        this.current = null;
     }
 
-    colors(type) {
-        switch(type) {
-            case 'success':
-                return {bgColor:'bg-green-500', textColor: 'text-green-800'}
-            case 'error':
-                return {bgColor:'bg-red-500', textColor: 'text-red-800'}
-            case 'warning':
-                return {bgColor:'bg-yellow-500', textColor: 'text-yellow-800'}
-            case 'info':
-                return {bgColor:'bg-blue-500', textColor: 'text-blue-800'}
+    /**
+     * @param {string} message
+     * @param {'success'|'warning'|'error'|'info'} type
+     * @param {number} duration Seconds before it closes automatically.
+     */
+    show(message, type = 'info', duration = 3) {
+        this.queue.push({ element: this.createElement(String(message), type), duration });
+
+        if (!this.current) {
+            this.showNext();
         }
     }
 
-    icons(type) {
-        switch(type) {
-            case 'success':
-                return lucide.createElement(lucide.CircleCheck);
-            case 'error':
-                return lucide.createElement(lucide.CircleX);
-            case 'warning':
-                return lucide.createElement(lucide.CircleAlert);
-            case 'info':
-                return lucide.createElement(lucide.CircleHelp);
-        }
-    }
-
-    createElement(type, message) {
-        const { bgColor, textColor } = this.colors(type);
-        const icon = this.icons(type);
+    /** @private */
+    createElement(message, type) {
+        const { bg, icon, role } = Notify.TYPES[type] || Notify.TYPES.info;
         const notification = document.createElement('div');
-        const container = document.createElement('div');
         const text = document.createElement('p');
         const closeBtn = document.createElement('button');
-        const closeIcon = lucide.createElement(lucide.X);
 
-        notification.classList.add(
-            'flex',
-            'items-center',
-            'justify-between',
-            'w-full',
-            'max-w-xl',
-            'mx-auto',
-            'my-2',
-            'overflow-hidden',
-            'shadow-md',
-            'transform',
-            'transition-all',
-            'duration-300',
-            'ease-in-out',
-            bgColor,
-            textColor
-        );
+        notification.setAttribute('role', role);
+        notification.className = `flex items-center gap-2 w-full max-w-xl mx-auto mt-2 px-4 py-2 rounded-lg shadow-md text-white transition-all duration-300 ease-in-out ${bg}`;
+        notification.style.transform = 'translateY(-150%)';
+        notification.style.opacity = '0';
 
-        notification.style.transform = 'translateY(-100%)';
-
-
-        container.classList.add('flex', 'items-center', 'px-4', 'py-3', 'w-full', bgColor, textColor);
-        icon.classList.add('w-6', 'h-6', 'text-white', 'mr-2');
-        text.classList.add('text-sm', 'font-medium', 'text-white', 'mr-4');
-        closeBtn.classList.add('p-2', bgColor, textColor, `hover:${bgColor}`, 'hover:text-white', 'mr-2');
-        closeIcon.classList.add('w-5', 'h-5');
-
+        text.className = 'flex-1 text-sm font-medium break-words';
         text.textContent = message;
 
-        closeBtn.appendChild(closeIcon);
-        container.append(icon, text);
-        notification.append(container, closeBtn);
-
+        closeBtn.type = 'button';
+        closeBtn.className =
+            'inline-flex items-center justify-center min-h-11 min-w-11 -mr-2 rounded-lg hover:bg-white/20';
+        closeBtn.setAttribute('aria-label', 'Cerrar notificación');
+        closeBtn.append(this.icon('X', 'w-5 h-5'));
         closeBtn.addEventListener('click', () => this.close(notification));
+
+        notification.append(this.icon(icon, 'w-5 h-5 shrink-0'), text, closeBtn);
 
         return notification;
     }
 
-    /**
-     * @private
-     * @param {string} message Mensaje a mostrar
-     * @param {('success'|'warning'|'error'|'info')} type Tipo de notificación
-     * @param {int} duration duración en segundos
-     */
-    show(message, type, duration = 3) {
-        const notification = this.createElement(type, message);
+    /** @private */
+    icon(name, className) {
+        const element = lucide.createElement(lucide[name]);
 
-        this.queue.push({ element: notification, message, type, duration });
+        element.setAttribute('class', className);
+        element.setAttribute('aria-hidden', 'true');
 
-        if (!this.isShowing) {
-            this.showNext();
-        }
+        return element;
     }
 
-    /**
-     * @private
-     * @returns {void}
-     */
+    /** @private */
     showNext() {
-        if (this.queue.length === 0) {
-            this.isShowing = false;
+        const next = this.queue.shift();
+
+        if (!next) {
+            this.current = null;
+
             return;
         }
 
-        const queue = this.queue.shift();
+        const { element, duration } = next;
 
-        if (!queue) {
-            return;
-        }
+        this.current = element;
+        this.bar.append(element);
 
-        const { element, message, type, duration } = queue;
-
-        this.isShowing = true;
-
-
-        this.bar.appendChild(element);
-
-        element.offsetHeight; // Force reflow
+        // Force a reflow so the transition runs.
+        void element.offsetHeight;
         element.style.transform = 'translateY(0)';
+        element.style.opacity = '1';
 
-        console.log(`Notify [${type}] `, message);
-
-        setTimeout(() => {
-            // Verificar si el elemento ya fue eliminado
-            if (!element.parentNode) {
-                return;
-            }
-
-            this.close(element);
-        }, duration * 1000);
+        setTimeout(() => this.close(element), duration * 1000);
     }
 
+    /** @private */
     close(element) {
-        element.style.transform = 'translateY(-100%)';
-        element.style.opacity = 0;
+        // Already closing/closed (close button + timeout can both fire).
+        if (element.dataset.closing) {
+            return;
+        }
+
+        element.dataset.closing = 'true';
+        element.style.transform = 'translateY(-150%)';
+        element.style.opacity = '0';
 
         setTimeout(() => {
-            this.bar.removeChild(element);
-            this.showNext();
-        }, 300);
+            element.remove();
+
+            if (this.current === element) {
+                this.showNext();
+            }
+        }, Notify.ANIMATION_MS);
     }
 
-    /**
-     * Muestra una notificación de tipo success
-     *
-     * @public
-     * @param {string} message Mensaje a mostrar
-     * @param {number} duration duración en segundos
-     */
     success(message, duration = 3) {
         this.show(message, 'success', duration);
     }
 
-    /**
-     * Muestra una notificación de tipo warning
-     *
-     * @public
-     * @param {string} message Mensaje a mostrar
-     * @param {number} duration duración en segundos
-     */
     warning(message, duration = 3) {
         this.show(message, 'warning', duration);
     }
 
-    /**
-     * Muestra una notificación de tipo error
-     *
-     * @public
-     * @param {string} message Mensaje a mostrar
-     * @param {number} duration duración en segundos
-     */
     error(message, duration = 3) {
         this.show(message, 'error', duration);
     }
 
-    /**
-     * Muestra una notificación de tipo info
-     *
-     * @public
-     * @param {string} message Mensaje a mostrar
-     * @param {number} duration duración en segundos
-     */
     info(message, duration = 3) {
         this.show(message, 'info', duration);
     }
 }
 
-var notify = new Notify();
+const notify = new Notify(document.getElementById('notification-bar'));

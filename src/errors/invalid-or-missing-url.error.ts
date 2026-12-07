@@ -1,8 +1,8 @@
 import httpError from 'http-errors';
 
-class InvalidOrMissingUrlError extends httpError.NotAcceptable {
+class InvalidOrMissingUrlError extends httpError.BadRequest {
     constructor() {
-        super('Invalid or missing URL');
+        super('La URL no es válida o no fue enviada.');
 
         this.name = 'InvalidOrMissingUrlError';
     }

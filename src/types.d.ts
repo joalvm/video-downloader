@@ -7,7 +7,6 @@ declare global {
             APP_KEY: string;
             APP_PORT: string;
             TRUST_PROXY: string;
-            // Añade aquí otras variables de entorno según sea necesario
             [key: string]: string | undefined;
         }
     }

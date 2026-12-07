@@ -2,18 +2,19 @@
     "compilerOptions": {
         "rootDir": "./src",
         "outDir": "./build",
-        "target": "ES2023",
+        "target": "ES2024",
         "module": "NodeNext",
         "moduleResolution": "NodeNext",
         "moduleDetection": "force",
-        "lib": ["ES2023"],
+        "lib": ["ES2024"],
+        "types": ["node"],
+        "strict": true,
+        "esModuleInterop": true,
         "declaration": false,
         "removeComments": true,
-        "emitDecoratorMetadata": true,
-        "experimentalDecorators": true,
-        "allowSyntheticDefaultImports": true,
         "sourceMap": false,
         "incremental": true,
+        "tsBuildInfoFile": "./build/.tsbuildinfo",
         "forceConsistentCasingInFileNames": true,
         "skipLibCheck": true,
         "resolveJsonModule": true,
@@ -21,5 +22,6 @@
             "@/*": ["./src/*"]
         }
     },
+    "include": ["src/**/*.ts"],
     "exclude": ["node_modules", "build"]
 }

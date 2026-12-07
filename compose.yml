@@ -1,37 +1,60 @@
 name: video-downloader
+
+x-logging: &default-logging
+    driver: json-file
+    options:
+        max-size: '10m'
+        max-file: '3'
+
 services:
     app:
         build:
             context: .
             dockerfile: ./.docker/Dockerfile
+        image: video-downloader-app:latest
         container_name: video-downloader-app
-        restart: always
+        restart: unless-stopped
+        # tini as PID 1: forwards signals and reaps yt-dlp/ffmpeg child processes.
+        init: true
         env_file:
-            - .env
+            - path: .env
+              required: false
+        environment:
+            NODE_ENV: production
+            # Must match the upstream port in .docker/nginx.conf
+            APP_PORT: 3000
+            # One reverse proxy (nginx) in front of the app.
+            TRUST_PROXY: ${TRUST_PROXY:-1}
+            YTDLP_AUTO_UPDATE: ${YTDLP_AUTO_UPDATE:-true}
+            LIBRARY_DIR: /data/library
         volumes:
-            - ./src:/app/src
-            - ./public:/app/public
-            - ./views:/app/views
-            - ./logs:/tmp/logs
-        depends_on:
-            - nginx
+            # Downloaded videos + thumbnails, kept LIBRARY_RETENTION_DAYS (30) days. Browse them on the host.
+            - ./storage/library:/data/library
+        expose:
+            - '3000'
         networks:
             - downloader-net
         cpus: 2
         mem_limit: 4g
+        logging: *default-logging
+
     nginx:
-        image: nginx:1.27-alpine
+        image: nginx:1.30-alpine
         container_name: video-downloader-nginx
-        restart: always
+        restart: unless-stopped
+        depends_on:
+            app:
+                condition: service_healthy
         ports:
-            - '83:80'
+            - '${HTTP_PORT:-83}:80'
         volumes:
             - ./.docker/nginx.conf:/etc/nginx/nginx.conf:ro
-            - ./public:/app/public:ro
         networks:
             - downloader-net
         cpus: 1
         mem_limit: 512m
+        logging: *default-logging
+
 networks:
     downloader-net:
         driver: bridge
